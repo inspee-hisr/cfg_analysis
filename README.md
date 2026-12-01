@@ -31,6 +31,23 @@ Download the five TSV exports from the CFG database admin panel and place them i
 
 ---
 
+## Environment
+
+### Podman
+
+First enter the container: 
+
+```
+podman run --rm -it --userns=keep-id -v $(pwd):/workspace:Z -w /workspace localhost/r-ecology
+```
+
+Then run 
+
+```
+Rscript 'renv::restore()' 
+Rscript 'renv::status()' 
+```
+
 ## Running the analysis
 
 All commands run from the **repo root**. Scripts must be run in order.
