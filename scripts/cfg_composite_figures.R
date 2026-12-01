@@ -42,6 +42,10 @@ load_panel <- function(path) {
         jpg  = jpeg::readJPEG(path),
         stop("Unsupported format: ", ext)
     )
+    # preserve the source image's own aspect ratio — never stretch it to
+    # fill the grid cell; let the panel letterbox instead.
+    px_dim  <- dim(raster)              # c(height, width, channels)
+    img_ar  <- px_dim[2] / px_dim[1]    # width / height, in pixels
     rg <- grid::rasterGrob(raster, interpolate = TRUE,
                            width  = unit(1, "npc"),
                            height = unit(1, "npc"))
@@ -49,7 +53,8 @@ load_panel <- function(path) {
         annotation_custom(rg, xmin = -Inf, xmax = Inf,
                               ymin = -Inf, ymax = Inf) +
         theme_void() +
-        theme(plot.margin = unit(rep(1, 4), "pt"))
+        theme(plot.margin = unit(rep(1, 4), "pt"),
+              aspect.ratio = 1 / img_ar)
 }
 
 # Assemble panels into a labelled grid and save PNG + TIFF
@@ -190,6 +195,21 @@ make_figure(
     )
 )
 
+
+# ── Figure 7 — References and authors ────────────────────────────────────────
+# A: most productive references (by caves)   B: top author contributions
+# 16:9, side by side
+make_figure(
+    name  = "Figure7_refs_authors",
+    ncol  = 2,
+    w     = 12,
+    h     = 6.75,
+    paths = c(
+        "plots/q_refs_most_caves.png",
+        "plots/q_author_contributions.png"
+    )
+)
+
 cat("\n================================================================\n")
-cat("DONE — figures/ contains 6 × (PNG + TIFF) at 300 DPI\n")
+cat("DONE — figures/ contains 7 × (PNG + TIFF) at 300 DPI\n")
 cat("================================================================\n")

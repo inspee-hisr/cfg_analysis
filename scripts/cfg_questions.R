@@ -266,8 +266,11 @@ p <- ggplot(species_occ |> head(20) |>
             aes(x = Species, y = n_caves, fill = Classification)) +
     geom_col(width = 0.75) +
     geom_text(aes(label = n_caves), hjust = -0.2, size = 3) +
+    geom_text(aes(label = Order), hjust = -0.2, size = 2.6,
+              fontface = "italic", colour = "#666666",
+              nudge_y = max(species_occ$n_caves) * 0.05) +
     scale_fill_manual(values = clf_colours) +
-    scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+    scale_y_continuous(expand = expansion(mult = c(0, 0.3))) +
     coord_flip() +
     labs(title    = "Top 20 species by number of caves",
          subtitle = "Distinct cave records per species (excluding sp.)",
@@ -319,6 +322,10 @@ p <- ggplot(genus_endemic |> head(20) |>
          x = NULL, y = "Number of endemic species") +
     theme_cfg()
 save_plot(p, "q_genus_endemic_species", w = 18, h = 14)
+
+# half-slide export (16:9 slide split left/right, 600 dpi, high quality)
+ggsave(file.path("plots", "q_genus_endemic_species_halfslide.png"),
+       plot = p, width = 16.9, height = 19.05, units = "cm", dpi = 600)
 
 # Q5: Species only in islands
 cat("\n--- Q: Which species are only in islands? ---\n")
@@ -575,6 +582,10 @@ top5_refs <- first_new_species_ref |>
 print(top5_refs)
 save_tsv(top5_refs, "q_references_top5")
 
+top10_refs <- first_new_species_ref |>
+    arrange(desc(n_new_species)) |>
+    head(10)
+
 top20_refs <- first_new_species_ref |>
     arrange(desc(n_new_species)) |>
     head(20) |>
@@ -612,22 +623,32 @@ accum_endemic <- first_occurrence_per_species |>
 p_accum <- ggplot(bind_rows(accum_all, accum_endemic),
                   aes(x = Year, y = cumulative, colour = type)) +
     geom_line(linewidth = 1) +
-    geom_point(data = top5_refs,
-               aes(x = Year, y = 0), inherit.aes = FALSE,
-               shape = 21, fill = "#e74c3c", colour = "white", size = 3) +
-    geom_text(data = top5_refs,
-              aes(x = Year, y = 20, label = Short), inherit.aes = FALSE,
-              angle = 90, hjust = 0, size = 2.6, colour = "#c0392b") +
+    geom_point(data = top10_refs,
+               aes(x = Year, y = 0, size = n_new_species), inherit.aes = FALSE,
+               shape = 21, fill = "#e74c3c", colour = "white") +
+    scale_size_area(max_size = 8, name = "New species\nintroduced",
+                    breaks = c(10, 25, 40)) +
+    ggrepel::geom_text_repel(
+        data = top10_refs,
+        aes(x = Year, y = 0, label = Short), inherit.aes = FALSE,
+        size = 2.6, colour = "#c0392b", fontface = "italic",
+        nudge_y = 70, direction = "both", hjust = 0,
+        segment.colour = "#c0392b", segment.size = 0.3,
+        min.segment.length = 0, box.padding = 0.6, point.padding = 0.3,
+        max.overlaps = Inf, seed = 42) +
     scale_colour_manual(values = c("All species" = "#2c7bb6",
                                    "Endemic to Greece" = "#d73027"),
                         name = NULL) +
     scale_x_continuous(breaks = seq(1860, 2030, 10)) +
     scale_y_continuous(breaks = seq(0, 1000, 100)) +
     labs(title    = "Cumulative species knowledge in Greek caves",
-         subtitle = "Red markers: top 5 references by new species introduced",
+         subtitle = "Red markers: top 10 references by new species introduced",
          x = "Year", y = "Cumulative number of species") +
     theme_cfg() +
-    theme(legend.position = c(0.18, 0.85),
+    theme(legend.position = c(0.13, 0.72),
+          legend.box = "vertical",
+          legend.spacing.y = unit(2, "pt"),
+          legend.background = element_rect(fill = alpha("white", 0.7), colour = NA),
           axis.text.x = element_text(angle = 45, hjust = 1))
 save_plot(p_accum, "q_references_accumulation_curve", w = 26, h = 15)
 save_tsv(bind_rows(accum_all, accum_endemic) |>

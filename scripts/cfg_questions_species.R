@@ -79,7 +79,7 @@ save_tsv(tax_summary, "q_species_taxonomy_summary")
 
 # Species per order (top 10)
 sp_per_order <- species |>
-    filter(!grepl("\\bsp\\.$", Species_Full_Name)) |>
+    filter(!grepl("\\bsp\\.$", Species_Full_Name), !is.na(Order)) |>
     count(Order, Classification, name = "n") |>
     mutate(Classification = factor(Classification, levels = names(clf_colours)))
 
@@ -91,18 +91,20 @@ cat("Top 10 orders by species count:\n")
 print(head(order_totals, 10))
 save_tsv(sp_per_order, "q_species_taxonomy")
 
+cat("Total orders represented:", nrow(order_totals), "\n")
+
 p <- ggplot(sp_per_order |>
-                semi_join(order_totals |> head(15), by = "Order") |>
-                mutate(Order = factor(Order, levels = head(order_totals$Order, 15))),
+                mutate(Order = factor(Order, levels = order_totals$Order)),
             aes(x = Order, y = n, fill = Classification)) +
     geom_col(width = 0.75) +
     scale_fill_manual(values = clf_colours) +
     scale_y_continuous(expand = expansion(mult = c(0, 0.1))) +
     coord_flip() +
-    labs(title    = "Species by order and ecological classification (top 15 orders)",
+    labs(title    = "Species by order and ecological classification",
+         subtitle = paste0(nrow(order_totals), " orders total"),
          x = NULL, y = "Number of species") +
     theme_cfg_bar() + theme(legend.position = "bottom")
-save_plot(p, "q_species_taxonomy", w = 22, h = 16)
+save_plot(p, "q_species_taxonomy", w = 22, h = 30)
 
 ################################################################
 cat("\n================================================================\n")
@@ -151,22 +153,40 @@ cat("By order:\n")
 print(single_cave |> count(Order, sort = TRUE) |> head(10))
 save_tsv(single_cave, "q_species_singlecave")
 
-p <- single_cave |>
-    count(Order, name = "n") |>
-    arrange(desc(n)) |>
+single_cave_endemic <- single_cave |>
+    mutate(Endemic = if_else(Distribution == "Endemic to Greece",
+                              "Endemic to Greece", "Not endemic"))
+
+top_orders <- single_cave_endemic |>
+    count(Order, sort = TRUE) |>
     head(15) |>
-    mutate(Order = fct_reorder(Order, n)) |>
-    ggplot(aes(x = Order, y = n, fill = Order)) +
-    geom_col(width = 0.75, show.legend = FALSE) +
-    geom_text(aes(label = n), hjust = -0.2, size = 3.5, colour = "#333333") +
-    scale_fill_viridis_d(option = "D", direction = -1) +
-    scale_y_continuous(expand = expansion(mult = c(0, 0.35))) +
+    pull(Order)
+
+order_endemic_counts <- single_cave_endemic |>
+    filter(Order %in% top_orders) |>
+    count(Order, Endemic, name = "n")
+
+p <- order_endemic_counts |>
+    mutate(Order = fct_reorder(Order, n, sum)) |>
+    ggplot(aes(x = Order, y = n, fill = Endemic)) +
+    geom_col(width = 0.5) +
+    geom_text(aes(label = n), position = position_stack(vjust = 0.5),
+              size = 3.2, colour = "white", fontface = "bold") +
+    scale_fill_manual(values = c("Endemic to Greece" = okabe[["vermillion"]],
+                                 "Not endemic"        = okabe[["blue"]]),
+                      name = NULL) +
+    scale_y_continuous(breaks = seq(0, 200, 25),
+                       expand = expansion(mult = c(0, 0.08))) +
     coord_flip() +
     labs(title    = "Single-cave species by order (top 15)",
          subtitle = paste0(nrow(single_cave), " species recorded in only 1 cave"),
          x = NULL, y = "Number of species") +
-    theme_cfg_bar()
+    theme_cfg_bar() + theme(legend.position = "bottom")
 save_plot(p, "q_species_singlecave", w = 18, h = 12)
+
+# half-slide export (16:9 slide split left/right, 600 dpi, high quality)
+ggsave(file.path("plots", "q_species_singlecave_halfslide.png"),
+       plot = p, width = 16.9, height = 19.05, units = "cm", dpi = 600)
 
 # Q: Stygobiont species with most occurrences
 cat("\n--- Q: Stygobiont species occurrences ---\n")

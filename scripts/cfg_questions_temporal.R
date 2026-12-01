@@ -459,21 +459,65 @@ accum_clf <- bind_rows(accum_all_clf, accum_endemic_clf,
 save_tsv(accum_clf |> select(Year, cumulative, Classification),
          "q_species_accumulation_by_classification")
 
+# top 10 references by number of new species introduced (for markers below)
+first_occurrence_per_species_clf <- census_long_ref |>
+    filter(!is.na(Year), !grepl("\\bsp\\.$", Species)) |>
+    distinct(Species, Reference_ID, Year, Short, Title) |>
+    arrange(Year) |>
+    mutate(is_first = !duplicated(Species)) |>
+    filter(is_first)
+
+top10_refs_clf <- first_occurrence_per_species_clf |>
+    group_by(Reference_ID, Short, Title, Year) |>
+    summarise(n_new_species = n(), .groups = "drop") |>
+    arrange(desc(n_new_species)) |>
+    head(10)
+
+# final cumulative count per classification (end-of-line labels)
+line_ends_clf <- accum_clf |>
+    group_by(Classification) |>
+    slice_max(Year, n = 1, with_ties = FALSE) |>
+    ungroup()
+
 p <- ggplot(accum_clf, aes(x = Year, y = cumulative, colour = Classification)) +
     geom_line(linewidth = 1) +
-    scale_colour_manual(values = c(
+    geom_point(data = top10_refs_clf,
+               aes(x = Year, y = 0, size = n_new_species), inherit.aes = FALSE,
+               shape = 21, fill = "#e74c3c", colour = "white") +
+    scale_size_area(max_size = 8, name = "New species\nintroduced",
+                    breaks = c(10, 25, 40)) +
+    ggrepel::geom_text_repel(
+        data = top10_refs_clf,
+        aes(x = Year, y = 0, label = Short), inherit.aes = FALSE,
+        size = 2.6, colour = "#c0392b", fontface = "italic",
+        nudge_y = 70, direction = "both", hjust = 0,
+        segment.colour = "#c0392b", segment.size = 0.3,
+        min.segment.length = 0, box.padding = 0.6, point.padding = 0.3,
+        max.overlaps = Inf, seed = 42) +
+    ggrepel::geom_text_repel(
+        data = line_ends_clf,
+        aes(x = Year, y = cumulative, label = cumulative, colour = Classification),
+        hjust = 0, direction = "y", nudge_x = 6, xlim = c(2027, NA),
+        segment.size = 0.3, size = 3.5, fontface = "bold",
+        show.legend = FALSE, max.overlaps = Inf, seed = 1) +
+    scale_colour_manual(name = NULL, values = c(
         "All species"              = "#0072B2",
         "Endemic to Greece"        = "#D55E00",
         "Troglobiont + Stygobiont" = "#009E73",
         "Troglophile + Stygophile" = "#E69F00"
     )) +
-    scale_x_continuous(breaks = seq(1860, 2030, 20), limits = c(1860, 2030),
+    scale_x_continuous(breaks = seq(1860, 2030, 20), limits = c(1860, 2050),
                        expand = expansion(mult = c(0.01, 0.01))) +
     scale_y_continuous(expand = expansion(mult = c(0.01, 0.05))) +
     labs(title    = "Cumulative species discovery by ecological classification",
-         x = "Year", y = "Cumulative number of species", colour = NULL) +
+         subtitle = "Red markers: top 10 references by new species introduced",
+         x = "Year", y = "Cumulative number of species") +
     theme_cfg() +
-    theme(legend.position = "bottom")
+    theme(legend.position = c(0.14, 0.58),
+          legend.box = "vertical",
+          legend.spacing.y = unit(2, "pt"),
+          legend.key.size = unit(10, "pt"),
+          legend.background = element_rect(fill = alpha("white", 0.7), colour = NA))
 save_plot(p, "q_species_accumulation_by_classification", w = 22, h = 13)
 
 # Q: Cumulative discovery for key taxonomic classes

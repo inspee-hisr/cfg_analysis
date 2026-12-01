@@ -194,6 +194,16 @@ ggsave("2_species_class_barplot.png",
        dpi = 100,
        path = "website_plots/")
 
+# half-slide export (16:9 slide split left/right, 600 dpi, high quality)
+ggsave("2_species_class_barplot_halfslide.png",
+       plot = species_class_barplot,
+       device = "png",
+       width = 16.9,
+       height = 19.05,
+       units = "cm",
+       dpi = 600,
+       path = "website_plots/")
+
 # Third plot, 3, species knowledge accumulation
 census_long_man_reference <- census_long_man |>
     left_join(Census_references,by=c("Reference_ID"="ID"))
